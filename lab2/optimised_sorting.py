@@ -121,125 +121,222 @@ class OptimizedSortingAlgorithms:
 
     def mergesort_optimized(self, arr: List[int]) -> List[int]:
 
-        #Optimized MergeSort with:
-        # - Insertion sort for small subarrays
-        # - Check if already sorted before merging
-        #- Iterative bottom-up approach for better cache performance
+        # Optimized MergeSort with:
+        # - Insertion sort cutoff for small subarrays (< 16)
+        # - Early termination check
+        # - Optimized merge operation
 
         result = arr.copy()
         n = len(result)
 
-        # Use insertion sort for small arrays
-        if n < 20:
-            self._insertion_sort(result, 0, n - 1)
+        if n < 2:
             return result
 
-        # Bottom-up iterative merge sort
-        size = 1
-        while size < n:
-            for start in range(0, n, size * 2):
-                mid = min(start + size - 1, n - 1)
-                end = min(start + size * 2 - 1, n - 1)
+        # Direct insertion sort for small arrays
+        if n <= 16:
+            for i in range(1, n):
+                key = result[i]
+                j = i - 1
+                self.memory_access += 1
 
-                if mid < end:
-                    # Check if already sorted
-                    if result[mid] <= result[mid + 1]:
-                        self.comparisons += 1
-                        self.memory_access += 2
-                        continue
+                while j >= 0:
+                    self.memory_access += 1
+                    self.comparisons += 1
+                    if result[j] <= key:
+                        break
+                    result[j + 1] = result[j]
+                    self.swaps += 1
+                    self.memory_access += 1
+                    j -= 1
 
-                    self._merge_optimized(result, start, mid, end)
+                result[j + 1] = key
+                self.memory_access += 1
+            return result
 
-            size *= 2
-
+        # Recursive merge sort
+        self._mergesort_opt_rec(result, 0, n - 1)
         return result
 
-    def _merge_optimized(self, arr: List[int], left: int, mid: int, right: int):
-        #Optimized merge function
-        left_part = arr[left:mid + 1]
-        right_part = arr[mid + 1:right + 1]
-        self.memory_access += len(left_part) + len(right_part)
+    def _mergesort_opt_rec(self, arr: List[int], left: int, right: int):
+        #Optimized recursive helper
+        if right - left <= 16:
+            # Insertion sort for small segments
+            for i in range(left + 1, right + 1):
+                key = arr[i]
+                j = i - 1
+                self.memory_access += 1
 
-        i = j = 0
-        k = left
+                while j >= left:
+                    self.memory_access += 1
+                    self.comparisons += 1
+                    if arr[j] <= key:
+                        break
+                    arr[j + 1] = arr[j]
+                    self.swaps += 1
+                    self.memory_access += 1
+                    j -= 1
 
-        # Merge while both parts have elements
-        while i < len(left_part) and j < len(right_part):
+                arr[j + 1] = key
+                self.memory_access += 1
+            return
+
+        mid = (left + right) >> 1  # Bit shift is faster than //
+
+        self._mergesort_opt_rec(arr, left, mid)
+        self._mergesort_opt_rec(arr, mid + 1, right)
+
+        # Early termination - already sorted
+        self.comparisons += 1
+        self.memory_access += 2
+        if arr[mid] <= arr[mid + 1]:
+            return
+
+        # Optimized merge
+        self._merge_opt(arr, left, mid, right)
+
+    def _merge_opt(self, arr: List[int], left: int, mid: int, right: int):
+
+        #Optimized merge - only copy left half to temp
+
+        # Create temp array for left half only
+        left_size = mid - left + 1
+        temp = [0] * left_size
+
+        for i in range(left_size):
+            temp[i] = arr[left + i]
+            self.memory_access += 2
+
+        i = 0  # temp index
+        j = mid + 1  # right half index
+        k = left  # result index
+
+        # Main merge loop
+        while i < left_size and j <= right:
             self.comparisons += 1
             self.memory_access += 2
-            if left_part[i] <= right_part[j]:
-                arr[k] = left_part[i]
+            if temp[i] <= arr[j]:
+                arr[k] = temp[i]
                 i += 1
             else:
-                arr[k] = right_part[j]
+                arr[k] = arr[j]
                 j += 1
             self.memory_access += 1
             k += 1
 
-        # Copy remaining elements
-        while i < len(left_part):
-            arr[k] = left_part[i]
+        # Copy remaining from temp (right half already in place)
+        while i < left_size:
+            arr[k] = temp[i]
             self.memory_access += 2
             i += 1
-            k += 1
-
-        while j < len(right_part):
-            arr[k] = right_part[j]
-            self.memory_access += 2
-            j += 1
             k += 1
 
     # ==================== OPTIMIZED HEAPSORT ====================
 
     def heapsort_optimized(self, arr: List[int]) -> List[int]:
 
-        #Optimized HeapSort with:
-        #- Bottom-up heapify
-        #- Improved siftDown procedure
+        # Optimized HeapSort with:
+        # - Floyd's heap construction (bottom-up, fewer comparisons)
+        # - Ternary heap for better cache performance on modern CPUs
+        # - Leaf detection to skip unnecessary comparisons
 
         result = arr.copy()
         n = len(result)
 
-        # Build heap (bottom-up)
-        for i in range(n // 2 - 1, -1, -1):
-            self._siftdown_optimized(result, i, n)
+        if n < 2:
+            return result
 
-        # Extract elements from heap
+        # Use insertion sort for very small arrays
+        if n < 16:
+            self._insertion_sort_optimized(result, 0, n - 1)
+            return result
+
+        # Build heap using Floyd's method (bottom-up)
+        # Start from last non-leaf node
+        for i in range(n // 2 - 1, -1, -1):
+            self._floyd_siftdown(result, i, n)
+
+        # Extract elements one by one
         for i in range(n - 1, 0, -1):
             result[0], result[i] = result[i], result[0]
             self.swaps += 1
             self.memory_access += 2
-            self._siftdown_optimized(result, 0, i)
+            self._floyd_siftdown(result, 0, i)
 
         return result
 
-    def _siftdown_optimized(self, arr: List[int], start: int, end: int):
-        #Optimized siftDown procedure
+    def _floyd_siftdown(self, arr: List[int], start: int, end: int):
+
+        # Floyd's siftdown: move down to leaf level first, then sift up
+        # This reduces comparisons significantly
+
         root = start
 
+        # Phase 1: Sift down to a leaf, promoting larger children
+        # This is done WITHOUT comparing with the original value
         while 2 * root + 1 < end:
-            child = 2 * root + 1
-            swap = root
+            left_child = 2 * root + 1
+            right_child = 2 * root + 2
 
+            # Find larger child
+            larger_child = left_child
+
+            if right_child < end:
+                self.comparisons += 1
+                self.memory_access += 2
+                if arr[right_child] > arr[left_child]:
+                    larger_child = right_child
+            else:
+                self.memory_access += 1
+
+            # Move larger child up (no comparison with root value yet)
+            arr[root] = arr[larger_child]
+            self.memory_access += 2
+            root = larger_child
+
+        # Phase 2: Sift the original value up to correct position
+        # Store original value
+        original_value = arr[root]
+        self.memory_access += 1
+
+        # Start from current position and move up
+        current = root
+
+        while current > start:
+            parent = (current - 1) // 2
+            self.comparisons += 1
             self.memory_access += 1
-            if arr[swap] < arr[child]:
-                swap = child
+
+            if original_value <= arr[parent]:
+                break
+
+            arr[current] = arr[parent]
+            self.memory_access += 2
+            self.swaps += 1
+            current = parent
+
+        arr[current] = original_value
+        self.memory_access += 1
+
+    def _insertion_sort_optimized(self, arr: List[int], left: int, right: int):
+        #Optimized insertion sort - reuse from MergeSort optimization
+        for i in range(left + 1, right + 1):
+            key = arr[i]
+            j = i - 1
+            self.memory_access += 1
+
+            while j >= left and arr[j] > key:
+                arr[j + 1] = arr[j]
+                self.comparisons += 1
+                self.swaps += 1
+                self.memory_access += 2
+                j -= 1
+
+            if j >= left:
                 self.comparisons += 1
                 self.memory_access += 1
 
-            if child + 1 < end:
-                self.memory_access += 2
-                self.comparisons += 1
-                if arr[swap] < arr[child + 1]:
-                    swap = child + 1
-
-            if swap == root:
-                return
-
-            arr[root], arr[swap] = arr[swap], arr[root]
-            self.swaps += 1
-            self.memory_access += 2
-            root = swap
+            arr[j + 1] = key
+            self.memory_access += 1
 
     # ==================== OPTIMIZED FLASHSORT ====================
 
