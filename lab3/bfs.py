@@ -7,13 +7,7 @@ from typing import Dict, List
 # ─────────────────────────────────────────────────────────────────────────────
 
 class BFS:
-    """
-    Standard Breadth First Search using collections.deque.
-
-    deque.popleft() is O(1) amortised, making this significantly faster than
-    using a plain Python list as a queue (which would be O(n) per pop).
-    A level_map dictionary tracks BFS depth per vertex.
-    """
+    #Standard Breadth First Search using collections.deque.
 
     def __init__(self):
         self.reset()
@@ -24,7 +18,7 @@ class BFS:
         self.max_level: int     = 0
 
     def search(self, adj: Dict[int, List[int]], start: int) -> List[int]:
-        """Perform BFS from *start* and return vertices in visit order."""
+        #Perform BFS from start and return vertices in visit order
         self.reset()
         visited               = {start}
         queue: collections.deque = collections.deque([start])
@@ -62,9 +56,7 @@ class BFS_Optimized:
         self.max_level: int     = 0
 
     def search(self, adj: Dict[int, List[int]], start: int) -> List[int]:
-        """
-        Perform level-by-level BFS from start and return vertices in visit order.
-        """
+        #Perform level-by-level BFS from start and return vertices in visit order
         self.reset()
         visited               = {start}
         current_level: List[int] = [start]
