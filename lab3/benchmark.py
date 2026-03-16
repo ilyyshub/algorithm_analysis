@@ -2,24 +2,31 @@ import time
 import random
 from typing import Dict, List, Tuple
 
-from graph_generator import generate_graph
+from graph_generator import generate, GRAPH_TYPES
 from dfs import DFS, DFS_Optimized
 from bfs import BFS, BFS_Optimized
 
 SIZES:       List[int] = [50, 100, 250, 500, 750, 1000, 1500, 2000]
-GRAPH_TYPES: List[str] = ["sparse", "random", "dense", "tree"]
 RUNS:        int = 10
 RANDOM_SEED: int = 42
 
+# Complete graph is O(n²) in edges — limit size to avoid minutes of runtime
+COMPLETE_MAX_N = 500
 
-def _bench(algo, adj: Dict, start: int, runs: int) -> Tuple[float, int, int]:
-    #Return (mean_time_ms, visited_count, edge_count).
+
+def _bench(algo, graph: Dict, runs: int) -> Tuple[float, int, int, int]:
+    #Return (mean_ms, visited_count, edge_count, components).
     times = []
     for _ in range(runs):
         t0 = time.perf_counter()
-        algo.search(adj, start)
+        algo.search(graph)
         times.append(time.perf_counter() - t0)
-    return (sum(times) / len(times)) * 1000, algo.visited_count, algo.edge_count
+    return (
+        (sum(times) / len(times)) * 1000,
+        algo.visited_count,
+        algo.edge_count,
+        getattr(algo, "components", 1),
+    )
 
 
 def run() -> Dict:
@@ -30,43 +37,53 @@ def run() -> Dict:
     bfs     = BFS()
     bfs_opt = BFS_Optimized()
 
-    results = {
-        gt: {
-            "sizes":        SIZES[:],
-            "dfs_time":     [], "dfs_opt_time": [],
-            "bfs_time":     [], "bfs_opt_time": [],
-            "dfs_nodes":    [], "bfs_nodes":    [],
-            "dfs_edges":    [], "bfs_edges":    [],
-        }
-        for gt in GRAPH_TYPES
-    }
+    results: Dict[str, Dict] = {}
 
     for gt in GRAPH_TYPES:
-        print(f"\n── Graph type: {gt} ──")
+        print(f"\n── {gt} ──")
+        sizes_used = []
+        r = dict(
+            sizes=[], name="", category="",
+            dfs_time=[], dfs_opt_time=[],
+            bfs_time=[], bfs_opt_time=[],
+            dfs_nodes=[], bfs_nodes=[],
+            dfs_edges=[], bfs_edges=[],
+            components=[],
+        )
+
         for n in SIZES:
-            adj = generate_graph(n, graph_type=gt)
+            # Complete graph blows up at large n — cap it
+            if gt == "complete" and n > COMPLETE_MAX_N:
+                continue
 
-            t, nv, ne = _bench(dfs,     adj, 0, RUNS)
-            results[gt]["dfs_time"].append(t)
-            results[gt]["dfs_nodes"].append(nv)
-            results[gt]["dfs_edges"].append(ne)
+            graph = generate(gt, n)
+            r["name"]     = graph["name"]
+            r["category"] = graph["category"]
+            actual_n      = graph["n"]     # planar may differ slightly
+            r["sizes"].append(actual_n)
 
-            t, _, _ = _bench(dfs_opt, adj, 0, RUNS)
-            results[gt]["dfs_opt_time"].append(t)
+            t, nv, ne, comp = _bench(dfs,     graph, RUNS)
+            r["dfs_time"].append(t);   r["dfs_nodes"].append(nv)
+            r["dfs_edges"].append(ne); r["components"].append(comp)
 
-            t, nv, ne = _bench(bfs,     adj, 0, RUNS)
-            results[gt]["bfs_time"].append(t)
-            results[gt]["bfs_nodes"].append(nv)
-            results[gt]["bfs_edges"].append(ne)
+            t, _, _, _ = _bench(dfs_opt, graph, RUNS)
+            r["dfs_opt_time"].append(t)
 
-            t, _, _ = _bench(bfs_opt, adj, 0, RUNS)
-            results[gt]["bfs_opt_time"].append(t)
+            t, nv, ne, _ = _bench(bfs,     graph, RUNS)
+            r["bfs_time"].append(t);   r["bfs_nodes"].append(nv)
+            r["bfs_edges"].append(ne)
 
-            print(f"  n={n:4d}  "
-                  f"DFS={results[gt]['dfs_time'][-1]:7.3f}ms "
-                  f"DFS_opt={results[gt]['dfs_opt_time'][-1]:7.3f}ms  "
-                  f"BFS={results[gt]['bfs_time'][-1]:7.3f}ms "
-                  f"BFS_opt={results[gt]['bfs_opt_time'][-1]:7.3f}ms")
+            t, _, _, _ = _bench(bfs_opt, graph, RUNS)
+            r["bfs_opt_time"].append(t)
+
+            print(f"  n={actual_n:4d}  "
+                  f"DFS={r['dfs_time'][-1]:7.3f}ms  "
+                  f"DFS_opt={r['dfs_opt_time'][-1]:7.3f}ms  "
+                  f"BFS={r['bfs_time'][-1]:7.3f}ms  "
+                  f"BFS_opt={r['bfs_opt_time'][-1]:7.3f}ms  "
+                  f"comp={comp}")
+
+        results[gt] = r
 
     return results
 
